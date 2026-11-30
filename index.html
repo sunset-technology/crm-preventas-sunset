@@ -849,6 +849,8 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
   .checklist-alta .nombre{ font-weight:600; min-width:130px; }
   .checklist-alta .detalle{ color:var(--texto-suave); flex:1; }
   .checklist-alta button{ padding:2px 8px; font-size:12px; margin-left:6px; }
+  .btn-primario:disabled{ opacity:.45; cursor:not-allowed; }
+  .alta-sueltos{ font-size:12.5px; padding:7px 10px; border-radius:6px; margin-bottom:8px; background:#FDF1DC; color:#7A4A00; }
   .alta-acciones{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:12.5px; }
   .alta-acciones .nota{ color:var(--texto-suave); }
   .tabla-paso-anio{ width:100%; border-collapse:collapse; font-size:12.5px; }
@@ -3247,7 +3249,9 @@ async function leerGanado(d){
   }));
   const primero = hijos.find(h => h.webUrl);
   const webUrl = primero ? primero.webUrl.slice(0, primero.webUrl.lastIndexOf("/")) : "";
-  return { webUrl, raiz: hijos.filter(h => h.file), subs };
+  const conocidas = SUBCARPETAS_ALTA.map(s => s.nombre.toLowerCase());
+  const otrasCarpetas = hijos.filter(h => h.folder && !conocidas.includes(h.name.toLowerCase())).map(h => h.name);
+  return { webUrl, raiz: hijos.filter(h => h.file), subs, otrasCarpetas };
 }
 // Modo prueba (?demo=1): contenido ficticio para ver el checklist sin SharePoint.
 const ganadoDemoEstado = {};
@@ -3387,8 +3391,17 @@ function renderChecklistAlta(d){
   const link = document.getElementById("linkGanado");
   if(esUrlSegura(g.webUrl)){ link.href = g.webUrl; link.style.display = ""; }
   const items = evaluarChecklistAlta(d, g, declaracionesAltaDesdeForm());
+  // Deals ganados antes de la estructura nueva: archivos sueltos en la raíz de GANADO o en carpetas con
+  // otros nombres. El checklist no los cuenta (no sabe a qué ítem van): hay que moverlos a su subcarpeta.
+  const sueltos = (g.raiz || []).filter(x => !esArchivoCans(x.name)).map(x => x.name);
+  const otras = g.otrasCarpetas || [];
+  const aviso = [
+    sueltos.length ? `${sueltos.length === 1 ? "Hay 1 archivo suelto" : `Hay ${sueltos.length} archivos sueltos`} en la raíz de GANADO (${sueltos.slice(0, 4).join(", ")}${sueltos.length > 4 ? "…" : ""}).` : "",
+    otras.length ? `Hay carpetas que el checklist no revisa: ${otras.join(", ")}.` : "",
+  ].filter(Boolean).join(" ");
+  const avisoHtml = aviso ? `<li class="alta-sueltos" style="display:block;">⚠ ${escapeHtml(aviso)} Movelos a la subcarpeta que corresponda (CANS Adjudicado, Oferta Presentada, PO, Pliego, PRD o Presupuesto de Terceros) y tocá "Volver a revisar".</li>` : "";
   const puedePrd = puedeMarcarPrdFinal(d) && !ALTA_ENVIADA.includes(d.altaEstado);
-  ul.innerHTML = items.map(it => `<li class="${it.ok ? "ok" : "falta"}">
+  ul.innerHTML = avisoHtml + items.map(it => `<li class="${it.ok ? "ok" : "falta"}">
       <span class="icono">${it.ok ? "✔" : "✖"}</span>
       <span class="nombre">${escapeHtml(it.nombre)}</span>
       <span class="detalle">${escapeHtml(it.detalle)}${it.borrador && puedePrd ? ` <button type="button" class="btn-secundario" data-prd-final="${escapeHtml(it.borrador.id)}">✔ Marcar como final</button>` : ""}</span>
