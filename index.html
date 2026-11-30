@@ -3223,11 +3223,11 @@ function rutaBibliotecaDesdeLink(link){
   return ruta.startsWith(RAIZ_DOCS_VENTAS) ? ruta.slice(RAIZ_DOCS_VENTAS.length) : null;
 }
 const SELECT_DRIVE = "$select=id,name,file,folder,webUrl&$top=500";
-async function hijosDrive(ruta){
+// Carpeta por ruta: { id, webUrl }, o null si no existe.
+async function carpetaDrive(ruta){
   const enc = ruta.split("/").map(encodeURIComponent).join("/");
   try {
-    const data = await graphFetch(`/sites/${SITE_ID}/drive/root:/${enc}:/children?${SELECT_DRIVE}`);
-    return data.value || [];
+    return await graphFetch(`/sites/${SITE_ID}/drive/root:/${enc}?$select=id,webUrl`);
   } catch (e) {
     if(String(e.message).includes("Graph 404")) return null;
     throw e;
@@ -3238,8 +3238,9 @@ async function leerGanado(d){
   if(!modoConectado) return ganadoDemo(d);
   const base = rutaBibliotecaDesdeLink(d.linkCarpeta);
   if(!base) return { sinCarpeta: true };
-  const hijos = await hijosDrive(`${base}/${CARPETA_GANADO}`);
-  if(!hijos) return { sinGanado: true };
+  const ganado = await carpetaDrive(`${base}/${CARPETA_GANADO}`);
+  if(!ganado) return { sinGanado: true };
+  const hijos = (await graphFetch(`/sites/${SITE_ID}/drive/items/${ganado.id}/children?${SELECT_DRIVE}`)).value || [];
   const subs = {};
   await Promise.all(SUBCARPETAS_ALTA.map(async s => {
     const carpeta = hijos.find(h => h.folder && h.name.toLowerCase() === s.nombre.toLowerCase());
@@ -3247,11 +3248,9 @@ async function leerGanado(d){
     const data = await graphFetch(`/sites/${SITE_ID}/drive/items/${carpeta.id}/children?${SELECT_DRIVE}`);
     subs[s.clave] = { webUrl: carpeta.webUrl, archivos: (data.value || []).filter(x => x.file) };
   }));
-  const primero = hijos.find(h => h.webUrl);
-  const webUrl = primero ? primero.webUrl.slice(0, primero.webUrl.lastIndexOf("/")) : "";
   const conocidas = SUBCARPETAS_ALTA.map(s => s.nombre.toLowerCase());
   const otrasCarpetas = hijos.filter(h => h.folder && !conocidas.includes(h.name.toLowerCase())).map(h => h.name);
-  return { webUrl, raiz: hijos.filter(h => h.file), subs, otrasCarpetas };
+  return { ganadoId: ganado.id, webUrl: ganado.webUrl, raiz: hijos.filter(h => h.file), subs, otrasCarpetas };
 }
 // Modo prueba (?demo=1): contenido ficticio para ver el checklist sin SharePoint.
 const ganadoDemoEstado = {};
@@ -3284,7 +3283,7 @@ const esArchivoCans = n => /^CANS.*\.xls[xm]$/i.test(n) && !n.startsWith("~$");
 function evaluarChecklistAlta(d, g, decl){
   const archivos = clave => (g.subs?.[clave]?.archivos) || [];
   const cuenta = n => `${n} archivo${n === 1 ? "" : "s"}`;
-  const faltaSub = (clave, nombre) => g.subs?.[clave] === null ? `No existe la subcarpeta "${nombre}" en GANADO: creala y subí el archivo.` : "";
+  const faltaSub = (clave, nombre) => g.subs?.[clave] === null ? `No existe la subcarpeta "${nombre}" en GANADO: tocá "Crear subcarpetas que faltan" y subí el archivo.` : "";
   const items = [];
 
   const cans = [...archivos("cans"), ...(g.raiz || [])].filter(x => esArchivoCans(x.name));
@@ -3409,6 +3408,10 @@ function renderChecklistAlta(d){
   const faltan = items.filter(it => !it.ok).length;
   const habilitado = ALTA_SOLICITUD_ACTIVA || esAdmin() || !modoConectado;
   let html = btnRevisar;
+  const sinSub = SUBCARPETAS_ALTA.filter(s => g.subs?.[s.clave] === null);
+  if(sinSub.length && puedeEditarDeal(d) && !ALTA_ENVIADA.includes(d.altaEstado)){
+    html += `<button type="button" class="btn-secundario" id="btnCrearSubcarpetas" title="${escapeHtml(sinSub.map(s => s.nombre).join(", "))}">📁 Crear subcarpetas que faltan (${sinSub.length})</button>`;
+  }
   if(["", "Rechazada"].includes(d.altaEstado || "") && puedeEditarDeal(d)){
     const nota = faltan ? `Falta${faltan === 1 ? "" : "n"} ${faltan} ítem${faltan === 1 ? "" : "s"} del checklist.`
       : !habilitado ? "El envío se habilita cuando esté listo el circuito con Administración."
@@ -3440,7 +3443,32 @@ document.getElementById("wrapAlta").addEventListener("click", async e => {
   const prd = e.target.closest("button[data-prd-final]");
   if(prd){ await marcarPrdFinal(d, prd.dataset.prdFinal, prd); return; }
   if(e.target.id === "btnSolicitarAlta") await solicitarAlta(d, e.target);
+  if(e.target.id === "btnCrearSubcarpetas") await crearSubcarpetasAlta(d, e.target);
 });
+
+// Deals ganados antes de la estructura nueva: crea en GANADO las subcarpetas que falten (no toca nada más).
+async function crearSubcarpetasAlta(d, boton){
+  const g = altaGanado?.g;
+  if(!g || !puedeEditarDeal(d)) return;
+  const faltan = SUBCARPETAS_ALTA.filter(s => g.subs?.[s.clave] === null);
+  if(!faltan.length) return;
+  boton.disabled = true;
+  try {
+    for(const s of faltan){
+      if(modoConectado){
+        await graphFetch(`/sites/${SITE_ID}/drive/items/${g.ganadoId}/children`, { method: "POST",
+          body: JSON.stringify({ name: s.nombre, folder: {}, "@microsoft.graph.conflictBehavior": "fail" }) });
+      } else {
+        g.subs[s.clave] = { webUrl: "#", archivos: [] };
+      }
+    }
+    if(modoConectado) recargarChecklistAlta(d); else renderChecklistAlta(d);
+  } catch (e) {
+    boton.disabled = false;
+    if(/Graph 409|nameAlreadyExists/.test(String(e.message))) recargarChecklistAlta(d);
+    else mostrarErrorGraph("crear las subcarpetas de GANADO", e);
+  }
+}
 
 // "Marcar como final" (§3.5): renombra PRD_BORRADOR_<x> → PRD_<x> y registra quién y cuándo.
 async function marcarPrdFinal(d, itemId, boton){
