@@ -833,6 +833,24 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
   }
   .badge-flujo.error{ background:#FBE3E3; color:#9B1C1C; }
   .badge-flujo.accion{ background:#FDF1DC; color:#9A5B00; cursor:pointer; text-decoration:underline; }
+  /* Alta del proyecto (30 nov 2026): checklist de "Docs. Internos (GANADO)" en deals Won */
+  .alta-estado{ font-size:12.5px; padding:7px 10px; border-radius:6px; margin-bottom:8px; background:#E4EEF7; color:#1F4E79; }
+  .alta-estado.ok{ background:#E3F4EA; color:#1E6B45; }
+  .alta-estado.error{ background:#FBE3E3; color:#9B1C1C; }
+  .alta-checks{ display:flex; flex-direction:column; gap:4px; margin-bottom:8px; }
+  .alta-checks label{ display:flex; align-items:center; gap:6px; font-weight:400; font-size:13px; }
+  .alta-checks input[type="checkbox"]{ width:auto; }
+  .checklist-alta{ list-style:none; margin:0 0 8px; padding:0; font-size:12.5px; border:1px solid var(--borde); border-radius:6px; }
+  .checklist-alta li{ display:flex; gap:8px; align-items:flex-start; padding:6px 10px; border-bottom:1px solid var(--borde); }
+  .checklist-alta li:last-child{ border-bottom:none; }
+  .checklist-alta .icono{ width:16px; flex:none; font-weight:700; }
+  .checklist-alta .ok .icono{ color:var(--verde); }
+  .checklist-alta .falta .icono{ color:#B42318; }
+  .checklist-alta .nombre{ font-weight:600; min-width:130px; }
+  .checklist-alta .detalle{ color:var(--texto-suave); flex:1; }
+  .checklist-alta button{ padding:2px 8px; font-size:12px; margin-left:6px; }
+  .alta-acciones{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:12.5px; }
+  .alta-acciones .nota{ color:var(--texto-suave); }
   .tabla-paso-anio{ width:100%; border-collapse:collapse; font-size:12.5px; }
   .tabla-paso-anio th, .tabla-paso-anio td{ text-align:left; padding:6px 6px; border-bottom:1px solid #E6E9ED; vertical-align:middle; }
   .tabla-paso-anio th{ color:var(--texto-suave); font-weight:600; }
@@ -1152,6 +1170,34 @@ class En{constructor(e,t,r,n,o,i,a,s){this.canonicalAuthority=e,this._canonicalA
       <div class="campo" id="wrapCansCreado" style="display:none;">
         <label>Estado del CANS</label>
         <div id="indicadorCansCreado" style="font-size:12.5px; color:var(--texto-suave);"></div>
+      </div>
+
+      <!-- Alta del proyecto (30 nov 2026, brief 08 §3.4): solo en deals Won. El checklist se calcula al abrir
+           el modal listando las subcarpetas de "Docs. Internos (GANADO)" por Graph. -->
+      <div id="wrapAlta" style="display:none;">
+        <div class="seccion-titulo">Alta del proyecto <a id="linkGanado" target="_blank" rel="noopener" style="font-weight:400;">· abrir Docs. Internos (GANADO) ↗</a></div>
+        <div id="altaEstado" class="alta-estado" style="display:none;"></div>
+        <div class="alta-checks">
+          <label><input type="checkbox" id="f_sinPliego"> Sin pliego (compra directa)</label>
+          <label><input type="checkbox" id="f_sinPresupuesto"> Sin presupuesto de terceros</label>
+        </div>
+        <div class="fila2" id="wrapMotivoSinPresupuesto" style="display:none;">
+          <div class="campo">
+            <label>Motivo (sin presupuesto de terceros)</label>
+            <select id="f_motivoSinPresupuesto">
+              <option value="">— Elegir —</option>
+              <option>Servicios propios de Sunset</option>
+              <option>Cotización verbal</option>
+              <option>Otro</option>
+            </select>
+          </div>
+          <div class="campo" id="wrapDetalleSinPresupuesto" style="display:none;">
+            <label>Detalle <span style="font-weight:400;">(proveedor, monto, fecha, con quién se habló)</span></label>
+            <textarea id="f_detalleSinPresupuesto" rows="2"></textarea>
+          </div>
+        </div>
+        <ul id="altaChecklist" class="checklist-alta"></ul>
+        <div id="altaAcciones" class="alta-acciones"></div>
       </div>
 
       <div id="wrapHistorial" style="display:none;">
@@ -1575,9 +1621,22 @@ const CAMPO_SP = {
   // "Docs. Internos (GANADO)" y lo deja en OK, Error o Sin CANS. "Reabierto" = el deal salió de Won/Lost
   // con el CANS ya cerrado: el flujo solo le avisa al admin (no se deshace nada automáticamente).
   cierreCansEstado: "CierreCANSEstado",
+  // Alta del proyecto (30 nov 2026, brief 08 §3.4-3.5): declaraciones del comercial para el checklist de
+  // "Docs. Internos (GANADO)", quién marcó el PRD como final y el estado del alta (lo escriben los flujos
+  // "Alta – Solicitud" / "Alta – Proyecto"; el CRM solo pone Solicitada). Columnas creadas el 25 nov 2026.
+  sinPliego: "SinPliego",
+  sinPresupuestoTerceros: "SinPresupuestoTerceros",
+  motivoSinPresupuesto: "MotivoSinPresupuesto",
+  detalleSinPresupuesto: "DetalleSinPresupuesto",
+  prdFinalPor: "PRDFinalPor",
+  prdFinalFecha: "PRDFinalFecha",
+  altaEstado: "AltaEstado",
+  altaMotivoRechazo: "AltaMotivoRechazo",
 };
 // Columnas opcionales (ver arriba) que existen en la lista. En modo prueba (?demo=1) se dan por existentes.
-const CAMPOS_OPCIONALES = ["anioVigente", "pasoAnioEstado", "cierreCansEstado"];
+const CAMPOS_OPCIONALES = ["anioVigente", "pasoAnioEstado", "cierreCansEstado",
+  "sinPliego", "sinPresupuestoTerceros", "motivoSinPresupuesto", "detalleSinPresupuesto",
+  "prdFinalPor", "prdFinalFecha", "altaEstado", "altaMotivoRechazo"];
 let columnasDisponibles = new Set();
 function colDisponible(clave){
   return !modoConectado || columnasDisponibles.has(CAMPO_SP[clave]);
@@ -1738,6 +1797,14 @@ function dealDesdeItemGraph(item){
     anioVigente: Number(f[CAMPO_SP.anioVigente]) || 0,
     pasoAnioEstado: f[CAMPO_SP.pasoAnioEstado] || "",
     cierreCansEstado: f[CAMPO_SP.cierreCansEstado] || "",
+    sinPliego: !!f[CAMPO_SP.sinPliego],
+    sinPresupuestoTerceros: !!f[CAMPO_SP.sinPresupuestoTerceros],
+    motivoSinPresupuesto: f[CAMPO_SP.motivoSinPresupuesto] || "",
+    detalleSinPresupuesto: f[CAMPO_SP.detalleSinPresupuesto] || "",
+    prdFinalPor: f[CAMPO_SP.prdFinalPor] || "",
+    prdFinalFecha: (f[CAMPO_SP.prdFinalFecha] || "").slice(0, 10),
+    altaEstado: f[CAMPO_SP.altaEstado] || "",
+    altaMotivoRechazo: f[CAMPO_SP.altaMotivoRechazo] || "",
   };
 }
 
@@ -1793,6 +1860,15 @@ function camposGraphDesdeDeal(datos){
   if(datos.anioVigente !== undefined && colDisponible("anioVigente")) fields[CAMPO_SP.anioVigente] = datos.anioVigente || null;
   if(datos.pasoAnioEstado !== undefined && colDisponible("pasoAnioEstado")) fields[CAMPO_SP.pasoAnioEstado] = datos.pasoAnioEstado || null;
   if(datos.cierreCansEstado !== undefined && colDisponible("cierreCansEstado")) fields[CAMPO_SP.cierreCansEstado] = datos.cierreCansEstado || null;
+  // Alta del proyecto: mismas reglas (solo si la columna existe; "" → null en los choice).
+  if(datos.sinPliego !== undefined && colDisponible("sinPliego")) fields[CAMPO_SP.sinPliego] = !!datos.sinPliego;
+  if(datos.sinPresupuestoTerceros !== undefined && colDisponible("sinPresupuestoTerceros")) fields[CAMPO_SP.sinPresupuestoTerceros] = !!datos.sinPresupuestoTerceros;
+  if(datos.motivoSinPresupuesto !== undefined && colDisponible("motivoSinPresupuesto")) fields[CAMPO_SP.motivoSinPresupuesto] = datos.motivoSinPresupuesto || null;
+  if(datos.detalleSinPresupuesto !== undefined && colDisponible("detalleSinPresupuesto")) fields[CAMPO_SP.detalleSinPresupuesto] = datos.detalleSinPresupuesto || "";
+  if(datos.prdFinalPor !== undefined && colDisponible("prdFinalPor")) fields[CAMPO_SP.prdFinalPor] = datos.prdFinalPor || "";
+  if(datos.prdFinalFecha !== undefined && colDisponible("prdFinalFecha")) fields[CAMPO_SP.prdFinalFecha] = datos.prdFinalFecha ? datos.prdFinalFecha + "T00:00:00Z" : null;
+  if(datos.altaEstado !== undefined && colDisponible("altaEstado")) fields[CAMPO_SP.altaEstado] = datos.altaEstado || null;
+  if(datos.altaMotivoRechazo !== undefined && colDisponible("altaMotivoRechazo")) fields[CAMPO_SP.altaMotivoRechazo] = datos.altaMotivoRechazo || "";
   // CANScreado y Fecha de creación del CANS son de solo lectura para el CRM (los escribe Flujo A) —
   // deliberadamente no se incluyen acá para no pisar lo que ya haya escrito ese flujo.
   return fields;
@@ -2104,10 +2180,11 @@ const DEALS_DEMO = [
   { id: "7", titulo: "Cliente Demo Zeta - Notificaciones", cliente: "CLIENTE DEMO ZETA", pais: "Honduras", vendedor: "Vendedor Demo 1", etapa: "lead", valor: 40000, accion: "Confirmar necesidad", fecha: "2026-08-19", fechaCambioEtapa: "2026-08-13" },
   { id: "8", titulo: "Cliente Demo Eta - Gestión de red", cliente: "CLIENTE DEMO ETA", pais: "Argentina", vendedor: "Vendedor Demo 2", etapa: "won", valor: 400000, accion: "—", fecha: "", fechaCambioEtapa: "2026-07-20", linkCans: "https://example.com/cans-demo-8" },
   { id: "9", titulo: "Cliente Demo Theta - Billing", cliente: "CLIENTE DEMO THETA", pais: "Guatemala", vendedor: "Vendedor Demo 1", etapa: "lost", valor: 75000, accion: "—", fecha: "", fechaCambioEtapa: "2026-07-25", motivoPerdida: "Precio" },
+  { id: "10", numeroDeal: "202611-901", titulo: "Cliente Demo Iota - Plataforma de señalización", cliente: "CLIENTE DEMO IOTA", pais: "Argentina", vendedor: "Vendedor Demo 1", etapa: "won", sucursal: "Argentina", valor: 120000, accion: "—", fecha: "", fechaCambioEtapa: "2026-11-20", fechaAdjudicacion: "2026-11-20", cierreCansEstado: "OK", linkCans: "https://example.com/cans-demo-10", linkCarpeta: "https://example.com/carpeta-demo-10" },
 ];
 
 let deals = [];
-let nextId = 10;
+let nextId = 11;
 let vendorsSeleccionados = [];  // vendors del deal que se está editando/creando, mientras el modal está abierto
 // Contacto de cada proveedor seleccionado, keyed por nombre de proveedor: { nombre, cargo, email, telefono }.
 // Reemplaza a los 4 campos únicos viejos (ContactoProveedorNombre/Cargo/Email/Telefono) — con hasta
@@ -3069,6 +3146,9 @@ function badgesFlujos(d){
   if(d.pasoAnioEstado === "Error") html += `<span class="badge-flujo error" title="El flujo no pudo mover la carpeta; el administrador recibió un aviso.">⚠ Carpeta sin mover</span>`;
   const c = TEXTO_CIERRE_CANS[d.cierreCansEstado];
   if(c) html += `<span class="badge-flujo ${c[0]}" title="${escapeHtml(c[2])}">${c[1]}</span>`;
+  const alta = TEXTO_ALTA_ESTADO[d.altaEstado];
+  if(alta) html += `<span class="badge-flujo ${alta[0] === "error" ? "error" : ""}" title="${escapeHtml(alta[2])}">${alta[1]}</span>`;
+  else if(dealAplicaAlta(d) && puedeEditarDeal(d)) html += `<span class="badge-flujo accion" title="Juntá la documentación en Docs. Internos (GANADO) y pedí el alta desde el deal.">📤 Pedir alta</span>`;
   if(puedeReintentarCierreCans(d)){
     html += `<span class="badge-flujo accion badge-reintentar-cans" title="Volver a correr el cierre del CANS (después de corregirlo o de cargar el link al CANS).">↻ Reintentar</span>`;
   }
@@ -3092,6 +3172,320 @@ async function reintentarCierreCans(d){
     d.cierreCansEstado = anterior;
     renderTablero();
     mostrarErrorGraph("reintentar el cierre del CANS", e);
+  }
+}
+
+// ---- Alta del proyecto (30 nov 2026, brief 08 §3.1-3.5) ----
+// En un deal Won, el comercial junta la documentación en "Docs. Internos (GANADO)" y pide el alta con
+// "📤 Solicitar alta". El CRM calcula el checklist en el momento (lista las subcarpetas por Graph; el
+// comercial ya tiene acceso a su carpeta) y solo habilita el botón con todo OK. El botón pone
+// AltaEstado = Solicitada; el flujo "Alta – Solicitud" copia GANADO al sitio de Administración y avisa.
+// El checklist solo garantiza que hay archivos, no que sean los correctos: eso lo revisa Administración.
+const ALTA_CRM_DESDE = "2026-11-01"; // los Won anteriores ya se dieron de alta por mail a acp@
+// Hasta que exista el flujo "Alta – Solicitud", solo el admin puede tocar el botón (para probar).
+const ALTA_SOLICITUD_ACTIVA = false;
+const CARPETA_GANADO = "Docs. Internos (GANADO)";
+const RAIZ_DOCS_VENTAS = "/sites/VENTAS/Shared Documents/";
+const SUBCARPETAS_ALTA = [
+  { clave: "cans", nombre: "CANS Adjudicado" },
+  { clave: "oferta", nombre: "Oferta Presentada" },
+  { clave: "po", nombre: "PO" },
+  { clave: "pliego", nombre: "Pliego" },
+  { clave: "prd", nombre: "PRD" },
+  { clave: "terceros", nombre: "Presupuesto de Terceros" },
+];
+const MOTIVO_SERVICIOS_PROPIOS = "Servicios propios de Sunset";
+const ALTA_ENVIADA = ["Solicitada", "Autorizada", "OK"];
+const TEXTO_ALTA_ESTADO = {
+  "Solicitada": ["", "⏳ Alta solicitada", "Administración tiene que revisar la documentación y autorizar el alta desde el ERP."],
+  "Autorizada": ["", "⏳ Creando proyecto", "Administración autorizó el alta; el flujo está creando el proyecto en el ERP."],
+  "OK": ["ok", "✔ Proyecto en el ERP", "El proyecto quedó creado en el ERP, pendiente de que el PM lo confirme."],
+  "Rechazada": ["error", "⚠ Alta rechazada", "Administración rechazó el alta. Corregí lo que indica el motivo y volvé a solicitarla."],
+  "Error": ["error", "⚠ Alta con error", "El flujo de alta falló; el administrador recibió un aviso."],
+};
+
+function dealAplicaAlta(d){
+  return !!d && d.etapa === "won" && colDisponible("altaEstado")
+    && (d.fechaAdjudicacion || d.fechaCambioEtapa || "") >= ALTA_CRM_DESDE;
+}
+function puedeMarcarPrdFinal(d){
+  if(!modoConectado) return true;
+  return puedeEditarDeal(d) || (!!d.presalesAsignadoEmail && d.presalesAsignadoEmail.toLowerCase() === emailUsuarioActual());
+}
+// LinkCarpeta → ruta relativa a la biblioteca Documentos de VENTAS ("Procesos Ventas/CLIENTES/…"), o null.
+function rutaBibliotecaDesdeLink(link){
+  if(!link) return null;
+  let ruta = link;
+  try { ruta = decodeURIComponent(link); } catch (e) { /* link sin codificar */ }
+  ruta = ruta.split(".sharepoint.com").pop().split("?")[0].replace(/\/+$/, "");
+  return ruta.startsWith(RAIZ_DOCS_VENTAS) ? ruta.slice(RAIZ_DOCS_VENTAS.length) : null;
+}
+const SELECT_DRIVE = "$select=id,name,file,folder,webUrl&$top=500";
+async function hijosDrive(ruta){
+  const enc = ruta.split("/").map(encodeURIComponent).join("/");
+  try {
+    const data = await graphFetch(`/sites/${SITE_ID}/drive/root:/${enc}:/children?${SELECT_DRIVE}`);
+    return data.value || [];
+  } catch (e) {
+    if(String(e.message).includes("Graph 404")) return null;
+    throw e;
+  }
+}
+// Contenido de GANADO: { webUrl, raiz: [archivos], subs: { clave: { webUrl, archivos } | null } }.
+async function leerGanado(d){
+  if(!modoConectado) return ganadoDemo(d);
+  const base = rutaBibliotecaDesdeLink(d.linkCarpeta);
+  if(!base) return { sinCarpeta: true };
+  const hijos = await hijosDrive(`${base}/${CARPETA_GANADO}`);
+  if(!hijos) return { sinGanado: true };
+  const subs = {};
+  await Promise.all(SUBCARPETAS_ALTA.map(async s => {
+    const carpeta = hijos.find(h => h.folder && h.name.toLowerCase() === s.nombre.toLowerCase());
+    if(!carpeta){ subs[s.clave] = null; return; }
+    const data = await graphFetch(`/sites/${SITE_ID}/drive/items/${carpeta.id}/children?${SELECT_DRIVE}`);
+    subs[s.clave] = { webUrl: carpeta.webUrl, archivos: (data.value || []).filter(x => x.file) };
+  }));
+  const primero = hijos.find(h => h.webUrl);
+  const webUrl = primero ? primero.webUrl.slice(0, primero.webUrl.lastIndexOf("/")) : "";
+  return { webUrl, raiz: hijos.filter(h => h.file), subs };
+}
+// Modo prueba (?demo=1): contenido ficticio para ver el checklist sin SharePoint.
+const ganadoDemoEstado = {};
+function ganadoDemo(d){
+  const n = d.numeroDeal || "DEMO";
+  const f = (...nombres) => nombres.map((name, i) => ({ id: `demo-${d.id}-${i}-${name}`, name, file: {}, webUrl: "#" }));
+  const demo = ganadoDemoEstado[d.id] || (ganadoDemoEstado[d.id] = {
+    cans: f(`CANSv9.4_${n} - prueba_20261120.xlsm`), oferta: f("Propuesta tecnica.pdf", "Pricesheet.xlsx"),
+    po: f("PO cliente.pdf"), pliego: [], prd: f(`PRD_Data_${n}.json`, `PRD_BORRADOR_${n}.docx`), terceros: [],
+  });
+  const subs = {};
+  SUBCARPETAS_ALTA.forEach(s => { subs[s.clave] = { webUrl: "#", archivos: demo[s.clave] }; });
+  return { webUrl: "", raiz: [], subs };
+}
+
+function declaracionesAltaDesdeForm(){
+  const sin = document.getElementById("f_sinPresupuesto").checked;
+  return {
+    sinPliego: document.getElementById("f_sinPliego").checked,
+    sinPresupuestoTerceros: sin,
+    motivoSinPresupuesto: sin ? document.getElementById("f_motivoSinPresupuesto").value : "",
+    detalleSinPresupuesto: sin ? document.getElementById("f_detalleSinPresupuesto").value.trim() : "",
+  };
+}
+const esPrdFinal = n => /^PRD_/i.test(n) && !/^PRD_BORRADOR_/i.test(n) && !/\.json$/i.test(n);
+const esPrdBorrador = n => /^PRD_BORRADOR_/i.test(n) && !/\.json$/i.test(n);
+const esArchivoCans = n => /^CANS.*\.xls[xm]$/i.test(n) && !n.startsWith("~$");
+
+// Ítems del checklist (§3.4): { clave, nombre, ok, detalle, borrador? }.
+function evaluarChecklistAlta(d, g, decl){
+  const archivos = clave => (g.subs?.[clave]?.archivos) || [];
+  const cuenta = n => `${n} archivo${n === 1 ? "" : "s"}`;
+  const faltaSub = (clave, nombre) => g.subs?.[clave] === null ? `No existe la subcarpeta "${nombre}" en GANADO: creala y subí el archivo.` : "";
+  const items = [];
+
+  const cans = [...archivos("cans"), ...(g.raiz || [])].filter(x => esArchivoCans(x.name));
+  const cierreOk = d.cierreCansEstado === "OK";
+  items.push({ clave: "cans", nombre: "CANS Adjudicado", ok: cierreOk && cans.length > 0,
+    detalle: !cierreOk ? `El cierre del CANS no terminó (estado: ${d.cierreCansEstado || "sin marcar"}).`
+      : cans.length ? cans[0].name : "No encuentro el CANS en CANS Adjudicado/ ni en la raíz de GANADO." });
+
+  for(const [clave, nombre, que] of [["oferta", "Oferta Presentada", "la oferta presentada"], ["po", "PO", "la PO o la evidencia de adjudicación del cliente"]]){
+    const n = archivos(clave).length;
+    items.push({ clave, nombre, ok: n > 0, detalle: n ? cuenta(n) : (faltaSub(clave, nombre) || `Falta ${que}.`) });
+  }
+
+  const nPliego = archivos("pliego").length;
+  items.push({ clave: "pliego", nombre: "Pliego", ok: nPliego > 0 || decl.sinPliego,
+    detalle: nPliego ? cuenta(nPliego) : decl.sinPliego ? "Declarado: sin pliego (compra directa)."
+      : (faltaSub("pliego", "Pliego") || "Falta el pliego. Si fue compra directa, tildá \"Sin pliego\".") });
+
+  const finales = archivos("prd").filter(x => esPrdFinal(x.name));
+  const borrador = finales.length ? null : archivos("prd").find(x => esPrdBorrador(x.name)) || null;
+  items.push({ clave: "prd", nombre: "PRD", ok: finales.length > 0, borrador,
+    detalle: finales.length ? finales[0].name + (d.prdFinalPor ? ` · final por ${d.prdFinalPor}${d.prdFinalFecha ? " el " + fmtFecha(d.prdFinalFecha) : ""}` : "")
+      : borrador ? "PRD en borrador: revisalo y tocá Marcar como final."
+      : (faltaSub("prd", "PRD") || `Falta el PRD (PRD_${d.numeroDeal || "<NumeroDeal>"}.docx).`) });
+
+  const nTerceros = archivos("terceros").length;
+  let okTerceros = nTerceros > 0, detalleTerceros;
+  if(nTerceros) detalleTerceros = cuenta(nTerceros);
+  else if(!decl.sinPresupuestoTerceros) detalleTerceros = faltaSub("terceros", "Presupuesto de Terceros") || "Falta el presupuesto de terceros. Si no corresponde, tildá \"Sin presupuesto de terceros\" e indicá el motivo.";
+  else if(!decl.motivoSinPresupuesto) detalleTerceros = "Elegí el motivo de \"Sin presupuesto de terceros\".";
+  else if(decl.motivoSinPresupuesto !== MOTIVO_SERVICIOS_PROPIOS && !decl.detalleSinPresupuesto) detalleTerceros = "Completá el detalle (proveedor, monto, fecha, con quién se habló).";
+  else { okTerceros = true; detalleTerceros = `Declarado: sin presupuesto de terceros (${decl.motivoSinPresupuesto}).`; }
+  // TODO Fase 4: con snapshot Adjudicado, "Servicios propios" + Costo3rosUSD > 0 = inconsistencia que bloquea.
+  items.push({ clave: "terceros", nombre: "Presupuesto de Terceros", ok: okTerceros, detalle: detalleTerceros });
+  return items;
+}
+
+let altaGanado = null; // { dealId, g } del deal abierto en el modal
+function prepararSeccionAlta(d){
+  const wrap = document.getElementById("wrapAlta");
+  const aplica = !!d && dealAplicaAlta(d);
+  wrap.style.display = aplica ? "block" : "none";
+  altaGanado = null;
+  if(!aplica) return;
+  document.getElementById("f_sinPliego").checked = !!d.sinPliego;
+  document.getElementById("f_sinPresupuesto").checked = !!d.sinPresupuestoTerceros;
+  document.getElementById("f_motivoSinPresupuesto").value = d.motivoSinPresupuesto || "";
+  document.getElementById("f_detalleSinPresupuesto").value = d.detalleSinPresupuesto || "";
+  // Enviada (o en curso): las declaraciones quedan fijas hasta que Administración la rechace. Se resetea
+  // la marca de solo lectura para que aplicarSoloLecturaModal no las rehabilite después.
+  const enviada = ALTA_ENVIADA.includes(d.altaEstado);
+  ["f_sinPliego", "f_sinPresupuesto", "f_motivoSinPresupuesto", "f_detalleSinPresupuesto"].forEach(id => {
+    const el = document.getElementById(id);
+    delete el.dataset.bloqueoLectura;
+    el.disabled = enviada;
+  });
+  actualizarVisibilidadMotivoSinPresupuesto();
+  document.getElementById("linkGanado").style.display = "none";
+  document.getElementById("altaChecklist").innerHTML = `<li><span class="detalle">Revisando la carpeta GANADO…</span></li>`;
+  document.getElementById("altaAcciones").innerHTML = "";
+  renderEstadoAlta(d);
+  cargarChecklistAlta(d);
+}
+// Vuelve a leer GANADO sin tocar lo que el usuario ya tildó en el formulario.
+function recargarChecklistAlta(d){
+  document.getElementById("altaChecklist").innerHTML = `<li><span class="detalle">Revisando la carpeta GANADO…</span></li>`;
+  document.getElementById("altaAcciones").innerHTML = "";
+  cargarChecklistAlta(d);
+}
+async function cargarChecklistAlta(d){
+  let g;
+  try {
+    g = await leerGanado(d);
+  } catch (e) {
+    console.error("leer GANADO", e);
+    g = { error: e.message || String(e) };
+  }
+  if(editandoId !== d.id) return; // ya se abrió otro deal
+  altaGanado = { dealId: d.id, g };
+  renderChecklistAlta(d);
+}
+function renderEstadoAlta(d){
+  const el = document.getElementById("altaEstado");
+  const t = TEXTO_ALTA_ESTADO[d.altaEstado];
+  el.style.display = t ? "block" : "none";
+  if(!t) return;
+  el.className = "alta-estado " + t[0];
+  el.textContent = `${t[1]} — ${t[2]}` + (d.altaEstado === "Rechazada" && d.altaMotivoRechazo ? ` Motivo: ${d.altaMotivoRechazo}` : "");
+}
+function renderChecklistAlta(d){
+  const ul = document.getElementById("altaChecklist");
+  const acciones = document.getElementById("altaAcciones");
+  const g = altaGanado?.g;
+  if(!g) return;
+  const btnRevisar = `<button type="button" class="btn-secundario" id="btnRevisarAlta">↻ Volver a revisar</button>`;
+  if(g.error || g.sinCarpeta || g.sinGanado){
+    ul.innerHTML = `<li class="falta"><span class="icono">✖</span><span class="detalle">${escapeHtml(
+      g.sinCarpeta ? "El deal no tiene carpeta del proceso (LinkCarpeta) dentro de Procesos Ventas."
+      : g.sinGanado ? `No existe la carpeta "${CARPETA_GANADO}" dentro de la carpeta del proceso.`
+      : "No se pudo leer la carpeta GANADO: " + g.error)}</span></li>`;
+    acciones.innerHTML = btnRevisar;
+    return;
+  }
+  const link = document.getElementById("linkGanado");
+  if(esUrlSegura(g.webUrl)){ link.href = g.webUrl; link.style.display = ""; }
+  const items = evaluarChecklistAlta(d, g, declaracionesAltaDesdeForm());
+  const puedePrd = puedeMarcarPrdFinal(d) && !ALTA_ENVIADA.includes(d.altaEstado);
+  ul.innerHTML = items.map(it => `<li class="${it.ok ? "ok" : "falta"}">
+      <span class="icono">${it.ok ? "✔" : "✖"}</span>
+      <span class="nombre">${escapeHtml(it.nombre)}</span>
+      <span class="detalle">${escapeHtml(it.detalle)}${it.borrador && puedePrd ? ` <button type="button" class="btn-secundario" data-prd-final="${escapeHtml(it.borrador.id)}">✔ Marcar como final</button>` : ""}</span>
+    </li>`).join("");
+  const faltan = items.filter(it => !it.ok).length;
+  const habilitado = ALTA_SOLICITUD_ACTIVA || esAdmin() || !modoConectado;
+  let html = btnRevisar;
+  if(["", "Rechazada"].includes(d.altaEstado || "") && puedeEditarDeal(d)){
+    const nota = faltan ? `Falta${faltan === 1 ? "" : "n"} ${faltan} ítem${faltan === 1 ? "" : "s"} del checklist.`
+      : !habilitado ? "El envío se habilita cuando esté listo el circuito con Administración."
+      : "Todo listo: Administración recibe la carpeta y un aviso por mail.";
+    html += `<button type="button" class="btn-primario" id="btnSolicitarAlta" ${!faltan && habilitado ? "" : "disabled"}>📤 ${d.altaEstado === "Rechazada" ? "Volver a solicitar alta" : "Solicitar alta"}</button>`;
+    html += `<span class="nota">${escapeHtml(nota)}</span>`;
+  } else if(d.altaEstado === "Error" && esAdmin()){
+    html += `<button type="button" class="btn-primario" id="btnSolicitarAlta">↻ Reintentar alta</button>`;
+  }
+  acciones.innerHTML = html;
+}
+function actualizarVisibilidadMotivoSinPresupuesto(){
+  const sin = document.getElementById("f_sinPresupuesto").checked;
+  const motivo = document.getElementById("f_motivoSinPresupuesto").value;
+  document.getElementById("wrapMotivoSinPresupuesto").style.display = sin ? "" : "none";
+  document.getElementById("wrapDetalleSinPresupuesto").style.display = sin && motivo && motivo !== MOTIVO_SERVICIOS_PROPIOS ? "" : "none";
+}
+["f_sinPliego", "f_sinPresupuesto", "f_motivoSinPresupuesto", "f_detalleSinPresupuesto"].forEach(id => {
+  document.getElementById(id).addEventListener(id === "f_detalleSinPresupuesto" ? "input" : "change", () => {
+    actualizarVisibilidadMotivoSinPresupuesto();
+    const d = deals.find(x => x.id === editandoId);
+    if(d && altaGanado?.dealId === d.id) renderChecklistAlta(d);
+  });
+});
+document.getElementById("wrapAlta").addEventListener("click", async e => {
+  const d = deals.find(x => x.id === editandoId);
+  if(!d) return;
+  if(e.target.id === "btnRevisarAlta"){ recargarChecklistAlta(d); return; }
+  const prd = e.target.closest("button[data-prd-final]");
+  if(prd){ await marcarPrdFinal(d, prd.dataset.prdFinal, prd); return; }
+  if(e.target.id === "btnSolicitarAlta") await solicitarAlta(d, e.target);
+});
+
+// "Marcar como final" (§3.5): renombra PRD_BORRADOR_<x> → PRD_<x> y registra quién y cuándo.
+async function marcarPrdFinal(d, itemId, boton){
+  const item = altaGanado?.g?.subs?.prd?.archivos.find(x => x.id === itemId);
+  if(!item || !puedeMarcarPrdFinal(d)) return;
+  const nuevo = item.name.replace(/^PRD_BORRADOR_/i, "PRD_");
+  if(!confirm(`¿Marcar "${item.name}" como PRD final?\n\nSe renombra a "${nuevo}" y queda registrado que lo diste por bueno.`)) return;
+  boton.disabled = true;
+  const por = (cuentaActiva?.name || emailUsuarioActual() || "Usuario de prueba").trim();
+  try {
+    if(modoConectado){
+      await graphFetch(`/sites/${SITE_ID}/drive/items/${item.id}`, { method: "PATCH", body: JSON.stringify({ name: nuevo }) });
+      await actualizarDealEnGraph(d.id, { prdFinalPor: por, prdFinalFecha: hoyISO() });
+    } else {
+      item.name = nuevo;
+    }
+    Object.assign(d, { prdFinalPor: por, prdFinalFecha: hoyISO() });
+    recargarChecklistAlta(d);
+  } catch (e) {
+    boton.disabled = false;
+    if(/Graph 409|nameAlreadyExists/.test(String(e.message))){
+      alert(`Ya hay un archivo "${nuevo}" en la carpeta PRD. Renombrá o borrá uno de los dos y tocá "Volver a revisar".`);
+    } else {
+      mostrarErrorGraph("marcar el PRD como final", e);
+    }
+  }
+}
+
+// "Solicitar alta": guarda las declaraciones y pone AltaEstado = Solicitada en una sola escritura.
+async function solicitarAlta(d, boton){
+  const g = altaGanado?.g;
+  if(!g || g.error || g.sinCarpeta || g.sinGanado) return;
+  const decl = declaracionesAltaDesdeForm();
+  if(d.altaEstado === "Error"){
+    if(!esAdmin()) return;
+  } else {
+    if(!puedeEditarDeal(d) || !["", "Rechazada"].includes(d.altaEstado || "")) return;
+    const faltan = evaluarChecklistAlta(d, g, decl).filter(it => !it.ok);
+    if(faltan.length){ alert("Todavía falta:\n\n" + faltan.map(it => `• ${it.nombre}: ${it.detalle}`).join("\n")); return; }
+  }
+  const declaradas = [decl.sinPliego && "sin pliego (compra directa)",
+    decl.sinPresupuestoTerceros && `sin presupuesto de terceros (${decl.motivoSinPresupuesto})`].filter(Boolean);
+  if(!confirm(`¿Solicitar el alta de ${d.numeroDeal ? d.numeroDeal + " · " : ""}${d.titulo}?\n\n` +
+    "Se copia la carpeta Docs. Internos (GANADO) al sitio de Administración y se les avisa por mail. " +
+    "Hasta que respondan, la documentación y las declaraciones quedan fijas." +
+    (declaradas.length ? `\n\nDeclarás: ${declaradas.join("; ")}.` : ""))) return;
+  boton.disabled = true;
+  const cambios = { ...decl, altaEstado: "Solicitada", altaMotivoRechazo: "" };
+  const anterior = Object.fromEntries(Object.keys(cambios).map(k => [k, d[k]]));
+  Object.assign(d, cambios);
+  try {
+    if(modoConectado) await actualizarDealEnGraph(d.id, cambios);
+    prepararSeccionAlta(d);
+    renderTablero();
+  } catch (e) {
+    Object.assign(d, anterior);
+    boton.disabled = false;
+    mostrarErrorGraph("solicitar el alta", e);
   }
 }
 
@@ -3647,15 +4041,17 @@ function abrirModal(id){
     document.getElementById("wrapCansCreado").style.display = "block";
     document.getElementById("indicadorCansCreado").textContent = d.cansCreado
       ? "✓ CANS creado" + (d.fechaCreacionCans ? ` (${fmtFecha(d.fechaCreacionCans)})` : "")
-      : "Todavía no se generó (lo crea Flujo A automáticamente).";
+      : "Todavía no se marcó como creado.";
     document.getElementById("wrapFechaAdjudicacion").style.display = "block";
     document.getElementById("indicadorFechaAdjudicacion").textContent = d.fechaAdjudicacion
       ? fmtFecha(d.fechaAdjudicacion) + (d.fecha ? ` — estimado vs. real: ${diferenciaDiasFechas(d.fecha, d.fechaAdjudicacion)}` : "")
       : "Todavía no se ganó (se completa sola al pasar a Won).";
     btnEliminar.style.display = esAdmin() ? "inline-block" : "none";
     reiniciarHistorial(modoConectado);
+    prepararSeccionAlta(d);
   } else {
     reiniciarHistorial(false);
+    prepararSeccionAlta(null);
     etapaOriginal = null;
     document.getElementById("modalTitulo").textContent = "Nueva oportunidad";
     document.getElementById("modalNumeroDeal").style.display = "none";
@@ -3995,6 +4391,9 @@ document.getElementById("form").addEventListener("submit", async e => {
     notas: document.getElementById("f_notas").value.trim(),
     linkCans: document.getElementById("f_linkCans").value.trim(),
   };
+  // Declaraciones del alta (solo si la sección está visible y no se envió todavía).
+  const dAlta = editandoId ? deals.find(x => x.id === editandoId) : null;
+  if(dAlta && dealAplicaAlta(dAlta) && !ALTA_ENVIADA.includes(dAlta.altaEstado)) Object.assign(datos, declaracionesAltaDesdeForm());
 
   // Candado de dueño: el modal ya queda en solo lectura en abrirModal() para quien no es dueño, pero
   // este chequeo es el que realmente importa — un disabled se puede sortear editando el DOM a mano.
