@@ -1429,7 +1429,7 @@ const PROBABILIDAD_POR_ETAPA = {
 // deal de CLARO o TECH MAHINDRA abarca la región completa en vez de un país puntual. Convive en la
 // misma lista/desplegable que los países individuales, sin tratamiento especial en filtros/CSV/Estadísticas.
 const PAISES_BASE = ["Argentina", "Bolivia", "Brasil", "CENAM", "Chile", "Colombia", "Costa Rica", "Ecuador", "El Salvador", "España", "Guatemala", "Guyana", "Honduras", "México", "Nicaragua", "Panamá", "Paraguay", "Perú", "Rep. Dominicana", "Surinam", "Uruguay", "Venezuela"];
-const VENDEDORES_BASE = ["Gustavo Guaspari", "Gustavo Molina"];
+const VENDEDORES_BASE = ["Gustavo Guaspari"]; // Gustavo Molina salió de Sunset (1 dic 2026)
 
 const MOTIVO_PERDIDA_OPCIONES = ["Precio", "Timing", "Perdido vs competidor", "Proyecto cancelado por cliente", "Sin presupuesto", "No calificó", "Otro"];
 
@@ -2299,10 +2299,32 @@ function poblarSelectVendedor(){
   const sel = document.getElementById("f_vendedor");
   if(!sel) return;
   const actual = sel.value;
+  // Opción de un ex comercial (ver agregarOpcionExVendedor): se conserva si es la elegida, porque
+  // poblarSelects() también corre con el modal abierto ("Actualizar listas", guardar un contacto).
+  const ex = sel.querySelector("option[data-ex]");
   const opciones = [...comerciales].sort((a, b) => a.nombre.localeCompare(b.nombre));
   sel.innerHTML = sel.querySelector("option").outerHTML +
-    opciones.map(c => `<option value="${escapeHtml(c.email)}">${escapeHtml(c.nombre)}</option>`).join("");
-  if(opciones.some(c => c.email === actual)) sel.value = actual;
+    opciones.map(c => `<option value="${escapeHtml(c.email)}">${escapeHtml(c.nombre)}</option>`).join("") +
+    (ex && ex.value === actual && !opciones.some(c => c.email === actual) ? ex.outerHTML : "");
+  if([...sel.options].some(o => o.value === actual)) sel.value = actual;
+}
+// Comercial que ya no está en Comerciales_Preventas (1 dic 2026: baja de Gustavo Molina). Sus deals
+// conservan el vendedor: al editarlos se muestra como opción extra "(ya no está en Sunset)" en vez de
+// dejar el combo vacío (es obligatorio y obligaba a reasignar para guardar cualquier cambio, incluso
+// en deals Won/Lost históricos). No aparece para deals nuevos ni en otros deals. El admin lo puede
+// reasignar eligiendo un comercial vigente.
+const PREFIJO_EX_VENDEDOR = "ex:";
+function agregarOpcionExVendedor(d){
+  const sel = document.getElementById("f_vendedor");
+  sel.querySelectorAll("option[data-ex]").forEach(o => o.remove());
+  if(!d || sel.value || !(d.vendedor || d.vendedorEmail)) return;
+  const opt = document.createElement("option");
+  opt.value = d.vendedorEmail || (PREFIJO_EX_VENDEDOR + d.vendedor);
+  opt.textContent = `${d.vendedor || d.vendedorEmail} (ya no está en Sunset)`;
+  opt.dataset.ex = "1";
+  opt.dataset.nombre = d.vendedor || "";
+  sel.appendChild(opt);
+  sel.value = opt.value;
 }
 // Presales_Preventas es la única fuente acá, mismo criterio que poblarSelectVendedor — alta de un
 // presales nuevo = agregar una fila en esa lista de SharePoint, "🔄 Actualizar listas" lo trae solo.
@@ -4000,8 +4022,13 @@ document.getElementById("btnDeshacer").addEventListener("click", async () => {
 // no dejar opciones de una apertura anterior si se pasó de "editar" a "nueva" o viceversa.
 function poblarSelectEtapa(soloAlta){
   const fE = document.getElementById("f_etapa");
+  // Conserva la etapa elegida (1 dic 2026): poblarSelects() llama acá también con el modal abierto
+  // (al guardar un contacto o con "Actualizar listas"), y sin esto el combo volvía a la primera
+  // opción (Universe) y el deal se grababa en Universe al guardar.
+  const actual = fE.value;
   const opciones = soloAlta ? ETAPAS.filter(e => ETAPAS_ALTA_PERMITIDAS.includes(e.id)) : ETAPAS;
   fE.innerHTML = opciones.map(e => `<option value="${e.id}">${e.nombre}</option>`).join("");
+  if(opciones.some(e => e.id === actual)) fE.value = actual;
 }
 
 function abrirModal(id){
@@ -4039,6 +4066,7 @@ function abrirModal(id){
     // por nombre contra el roster actual como respaldo, para que el combo no quede vacío sin motivo.
     document.getElementById("f_vendedor").value = d.vendedorEmail ||
       (comerciales.find(c => c.nombre.toLowerCase() === (d.vendedor || "").toLowerCase())?.email) || "";
+    agregarOpcionExVendedor(d);
     document.getElementById("f_presales").value = d.presalesAsignadoEmail ||
       (presales.find(p => p.nombre.toLowerCase() === (d.presalesAsignado || "").toLowerCase())?.email) || "";
     poblarSelectEtapa(false); // editando: se muestran todas las etapas, incluso Forecast/Won/Lost
@@ -4102,6 +4130,7 @@ function abrirModal(id){
     // Deal nuevo: el dueño es quien lo da de alta (un comercial no puede cargarlo a nombre de otro;
     // el admin sí, ver bloqueo del combo Vendedor al final de abrirModal).
     document.getElementById("f_etapa").disabled = false;
+    agregarOpcionExVendedor(null); // saca la opción de ex comercial de una apertura anterior
     if(modoConectado && !esAdmin()) document.getElementById("f_vendedor").value = emailUsuarioActual();
     document.getElementById("f_upside").checked = false;
     document.getElementById("wrapCarpeta").style.display = "none";
@@ -4401,8 +4430,11 @@ document.getElementById("form").addEventListener("submit", async e => {
     cliente: document.getElementById("f_cliente").value.trim(),
     pais: document.getElementById("f_pais").value.trim(),
     clienteFinal: document.getElementById("f_clienteFinal").value.trim(),
-    vendedor: document.getElementById("f_vendedor").selectedOptions[0]?.textContent.trim() || "",
-    vendedorEmail: document.getElementById("f_vendedor").value,
+    // Ex comercial (agregarOpcionExVendedor): se guarda el nombre original, sin el "(ya no está…)", y
+    // el email que ya tenía el deal (vacío si era un deal viejo sin email).
+    vendedor: (() => { const o = document.getElementById("f_vendedor").selectedOptions[0];
+      return o ? (o.dataset.ex ? o.dataset.nombre : o.textContent.trim()) : ""; })(),
+    vendedorEmail: (v => v.startsWith(PREFIJO_EX_VENDEDOR) ? "" : v)(document.getElementById("f_vendedor").value),
     // Placeholder "— Sin asignar —" tiene value="" — solo se toma el texto visible cuando hay
     // un presales real elegido, si no presalesAsignado quedaría con el texto del placeholder.
     presalesAsignado: document.getElementById("f_presales").value
