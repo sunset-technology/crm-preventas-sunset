@@ -3206,8 +3206,9 @@ async function reintentarCierreCans(d){
 // AltaEstado = Solicitada; el flujo "Alta – Solicitud" copia GANADO al sitio de Administración y avisa.
 // El checklist solo garantiza que hay archivos, no que sean los correctos: eso lo revisa Administración.
 const ALTA_CRM_DESDE = "2026-11-01"; // los Won anteriores ya se dieron de alta por mail a acp@
-// Hasta que exista el flujo "Alta – Solicitud", solo el admin puede tocar el botón (para probar).
-const ALTA_SOLICITUD_ACTIVA = false;
+// Circuito activo desde el 4 dic 2026 (flujos "Alta – Solicitud" y "Alta – Proyecto" en producción).
+// En false, solo el admin puede tocar el botón (para probar).
+const ALTA_SOLICITUD_ACTIVA = true;
 const CARPETA_GANADO = "Docs. Internos (GANADO)";
 const RAIZ_DOCS_VENTAS = "/sites/VENTAS/Shared Documents/";
 const SUBCARPETAS_ALTA = [
